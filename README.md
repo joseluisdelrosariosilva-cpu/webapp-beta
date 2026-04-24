@@ -1,8 +1,8 @@
-# webapp-beta — POS Móvil
+# webapp — POS Móvil
 
-Sistema de Punto de Venta (POS) diseñado para usarse desde un dispositivo móvil en red local. La aplicación web se comunica con un archivo Excel que actúa como intermediario de datos entre el frontend y un sistema de gestión en Excel con macros VBA.
+Sistema de Punto de Venta (POS) diseñado para usarse en colaboración con el software [Gestión Plus](https://amontagne02.github.io/landing), desde un dispositivo móvil en red local. La aplicación web se comunica con el software basado en Excel a través de una API y permite un flujo de trabajo intuitivo y fácil de usar.
 
-> **Flujo:** Móvil → API Express → Excel (`datos.xlsx`) → Macros de Excel procesan las ventas.
+> **Flujo:** Móvil → API Express → Excel → Macros de Excel procesan las ventas.
 
 ---
 
@@ -10,10 +10,9 @@ Sistema de Punto de Venta (POS) diseñado para usarse desde un dispositivo móvi
 
 - 📱 **Frontend mobile-first** con tema oscuro, búsqueda en tiempo real y carrito flotante
 - 🔒 **Sesión única** vinculada a IP con token y expiración renovable (30 min)
-- 📊 **Persistencia en Excel** — sin base de datos tradicional
+- 📊 **Persistencia en Excel** — sin base de datos tradicional en esta versión (Desarrollada específicamente para el trabajo con Excel)
 - 🚦 **Control por flags** — macros de Excel pueden iniciar/detener el servidor
 - 📦 **Installer portable** con Inno Setup (auto-instala Node.js si es necesario)
-- ⚡ **ES Modules** con Express 5
 
 ---
 
@@ -22,7 +21,6 @@ Sistema de Punto de Venta (POS) diseñado para usarse desde un dispositivo móvi
 - **Node.js** v18+ (auto-instalado por el installer si no está presente)
 - **Windows** (se usa `xlsx-populate` y macros VBA de Excel)
 - **Red local** para acceso desde dispositivo móvil
-- **`data/datos.xlsx`** con las hojas `Productos` y `Pendientes`
 
 ---
 
@@ -37,18 +35,7 @@ npm install
 ```
 
 ### Producción (con installer)
-
-1. Compilar el installer con [Inno Setup 6](https://jrsoftware.org/isdl.php):
-
-```bat
-"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "installer\webapp-beta-portable.iss"
-```
-
-2. Distribuir `installer/output/webapp-beta-portable-installer.exe`
-3. En la PC destino: ejecutar el installer (detecta e instala Node.js automáticamente)
-4. El installer crea `start-server.bat` para iniciar el servidor
-
----
+Aún en desarrollo
 
 ## Uso
 
@@ -66,33 +53,9 @@ npm start
 
 ```
 http://{IP-del-servidor}:3000
-```
-
-### Control desde Excel (macros VBA)
-
-| Acción | Mecanismo |
-|--------|-----------|
-| Iniciar servidor | Macro ejecuta `start-server.bat` |
-| Verificar estado | Macro lee `flags/servidor_activo.flag` |
-| Detener servidor | Macro crea `flags/detener.flag` |
 
 ---
-
-## Configuración
-
-El proyecto usa variables de entorno. Para desarrollo funciona con los valores por defecto.
-
-```bash
-# Copiar template
-copy .env.example .env
 ```
-
-| Variable | Default | Descripción |
-|----------|---------|-------------|
-| `PORT` | `3000` | Puerto del servidor |
-| `SESSION_EXPIRATION_MS` | `1800000` (30 min) | Tiempo de expiración de sesión |
-
----
 
 ## Estructura del Proyecto
 
@@ -208,40 +171,3 @@ Todas las peticiones autenticadas envían el token en el header `x-session-token
 - **Cierre:** `POST /api/cerrar-sesion` o apagar el servidor.
 
 ---
-
-## Distribución
-
-### Opción A: GitHub (desarrolladores)
-
-```bash
-git clone <repo-url>
-cd webapp-beta
-npm install
-npm start
-```
-
-### Opción B: Installer portable (usuarios finales)
-
-El installer con Inno Setup:
-- Copia el proyecto manteniendo la estructura.
-- Detecta e instala Node.js v22 automáticamente si no está presente.
-- Ejecuta `npm install --omit=dev`.
-- Crea `start-server.bat` y acceso directo opcional.
-
----
-
-## Tecnologías
-
-| Tecnología | Versión | Propósito |
-|------------|---------|-----------|
-| Node.js | v18+ | Runtime |
-| Express | 5.2.1 | Servidor HTTP / API |
-| xlsx-populate | 1.21.0 | Lectura/escritura de Excel |
-| dotenv | latest | Variables de entorno |
-| nodemon | 3.1.14 | Hot reload (dev) |
-
----
-
-## Licencia
-
-MIT

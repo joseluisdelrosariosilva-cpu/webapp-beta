@@ -29,6 +29,47 @@ const modalVueltoMonto = document.getElementById("modalVueltoMonto");
 const modalCancelar = document.getElementById("modalCancelar");
 const modalConfirmar = document.getElementById("modalConfirmar");
 
+const MONEY_FORMATTER = new Intl.NumberFormat("es-AR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+function normalizeMoney(value) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return 0;
+  return Math.round((numeric + Number.EPSILON) * 100) / 100;
+}
+
+function parseMoney(value) {
+  if (typeof value === "number") {
+    return normalizeMoney(value);
+  }
+
+  const raw = String(value || "").trim();
+  if (!raw) return 0;
+
+  let cleaned = raw.replace(/[^\d,.-]/g, "");
+  const lastComma = cleaned.lastIndexOf(",");
+  const lastDot = cleaned.lastIndexOf(".");
+
+  if (lastComma > -1 || lastDot > -1) {
+    const decimalSeparator = lastComma > lastDot ? "," : ".";
+    const thousandSeparator = decimalSeparator === "," ? "." : ",";
+    cleaned = cleaned.replace(new RegExp(`\\${thousandSeparator}`, "g"), "");
+    if (decimalSeparator === ",") {
+      cleaned = cleaned.replace(/,/g, ".");
+    }
+  }
+
+  cleaned = cleaned.replace(/(?!^)-/g, "");
+
+  return normalizeMoney(cleaned);
+}
+
+function formatMoney(value) {
+  return `$${MONEY_FORMATTER.format(normalizeMoney(value))}`;
+}
+
 // ============================================
 // VARIABLES DEL MODAL
 // ============================================
@@ -41,7 +82,7 @@ function mostrarModalVuelto(total, pagado, vuelto) {
   if (!modalVuelto) {
     return Promise.resolve(
       confirm(
-        `Vuelto a entregar: $${Math.round(vuelto)}. Confirmas que entregaste el vuelto?`,
+        `Vuelto a entregar: ${formatMoney(vuelto)}. Confirmas que entregaste el vuelto?`,
       ),
     );
   }
@@ -50,9 +91,9 @@ function mostrarModalVuelto(total, pagado, vuelto) {
     resolverModal = resolve;
     modalVueltoMensaje.textContent =
       "Verifica el monto y confirma la entrega del vuelto.";
-    modalTotal.textContent = `$${Math.round(total)}`;
-    modalPagado.textContent = `$${Math.round(pagado)}`;
-    modalVueltoMonto.textContent = `$${Math.round(vuelto)}`;
+    modalTotal.textContent = formatMoney(total);
+    modalPagado.textContent = formatMoney(pagado);
+    modalVueltoMonto.textContent = formatMoney(vuelto);
     modalVuelto.classList.remove("hidden");
     modalConfirmar.focus();
   });
@@ -131,7 +172,7 @@ function renderizarProductos(lista) {
 
     const codigo = producto.codigo || "";
     const nombre = producto.producto || producto.nombre || "Producto";
-    const precio = producto.precio || 0;
+    const precio = parseMoney(producto.precio);
     const stock = producto.disponibilidad || producto.stock || 0;
     const sinStock = stock <= 0;
 
@@ -144,7 +185,7 @@ function renderizarProductos(lista) {
     html += '<div class="producto-card" data-codigo="' + codigo + '">';
     html += '<div class="producto-info">';
     html += "<h3>" + nombre + "</h3>";
-    html += '<div class="precio">$' + Math.round(precio) + "</div>";
+    html += '<div class="precio">' + formatMoney(precio) + "</div>";
     html +=
       '<div class="stock">Stock: ' +
       stock +
@@ -223,7 +264,7 @@ window.agregarAlCarrito = (codigo) => {
     carrito.push({
       codigo: codigo,
       nombre: producto.producto || producto.nombre,
-      precio: producto.precio || 0,
+      precio: parseMoney(producto.precio),
       cantidad: 1,
       maxStock: stock,
     });
@@ -294,11 +335,12 @@ function actualizarVistaCarrito() {
     (sum, item) => sum + item.cantidad * item.precio,
     0,
   );
+  const totalPagarNormalizado = normalizeMoney(totalPagar);
 
   // Actualizar resumen
   totalItems.textContent = `${totalProductos} ${totalProductos === 1 ? "producto" : "productos"}`;
-  totalPrecio.textContent = `$${Math.round(totalPagar)}`;
-  totalPagarSpan.textContent = `$${Math.round(totalPagar)}`;
+  totalPrecio.textContent = formatMoney(totalPagarNormalizado);
+  totalPagarSpan.textContent = formatMoney(totalPagarNormalizado);
 
   // Si el carrito está vacío
   if (carrito.length === 0) {
@@ -317,7 +359,7 @@ function actualizarVistaCarrito() {
 
     // Escapar comillas en el código
     const codigoEscapado = item.codigo.replace(/"/g, "&quot;");
-    const subtotal = Math.round(item.cantidad * item.precio);
+    const subtotal = normalizeMoney(item.cantidad * item.precio);
 
     // Construir cada item del carrito
     html += '<li class="carrito-item">';
@@ -326,16 +368,14 @@ function actualizarVistaCarrito() {
     html += '<div class="carrito-item-info">';
     html += '<div class="carrito-item-nombre">' + item.nombre + "</div>";
     html +=
-      '<div class="carrito-item-detalle">$' +
-      Math.round(item.precio) +
-      " c/u</div>";
+      '<div class="carrito-item-detalle">' + formatMoney(item.precio) + " c/u</div>";
     html += "</div>";
 
     // Controles y subtotal (lado derecho)
     html += '<div style="display: flex; align-items: center; gap: 8px;">';
 
     // Subtotal
-    html += '<span class="carrito-item-subtotal">$' + subtotal + "</span>";
+    html += '<span class="carrito-item-subtotal">' + formatMoney(subtotal) + "</span>";
 
     // En la parte de los controles del carrito:
 
@@ -381,15 +421,15 @@ function actualizarVistaCarrito() {
 // 7. CÁLCULO DE PAGO
 // ============================================
 function calcularPago() {
-  const total = carrito.reduce(
+  const total = normalizeMoney(carrito.reduce(
     (sum, item) => sum + item.cantidad * item.precio,
     0,
-  );
-  const efectivo = parseInt(efectivoInput.value) || 0;
-  const transferencia = parseInt(transferenciaInput.value) || 0;
+  ));
+  const efectivo = parseMoney(efectivoInput.value);
+  const transferencia = parseMoney(transferenciaInput.value);
 
-  const pagado = efectivo + transferencia;
-  const diferencia = pagado - total;
+  const pagado = normalizeMoney(efectivo + transferencia);
+  const diferencia = normalizeMoney(pagado - total);
 
   btnPagar.classList.remove("exacto", "falta", "vuelto");
 
@@ -398,11 +438,11 @@ function calcularPago() {
     btnPagar.classList.add("exacto");
     btnPagar.disabled = false;
   } else if (diferencia > 0) {
-    btnPagar.textContent = `Vuelto $${Math.round(diferencia)}`;
+    btnPagar.textContent = `Vuelto ${formatMoney(diferencia)}`;
     btnPagar.classList.add("vuelto");
     btnPagar.disabled = false;
   } else {
-    btnPagar.textContent = `Faltan $${Math.round(Math.abs(diferencia))}`;
+    btnPagar.textContent = `Faltan ${formatMoney(Math.abs(diferencia))}`;
     btnPagar.classList.add("falta");
     btnPagar.disabled = true;
   }
@@ -418,19 +458,19 @@ async function finalizarVenta() {
     return;
   }
 
-  let efectivo = parseInt(efectivoInput.value) || 0;
-  let transferencia = parseInt(transferenciaInput.value) || 0;
-  const total = carrito.reduce(
+  let efectivo = parseMoney(efectivoInput.value);
+  let transferencia = parseMoney(transferenciaInput.value);
+  const total = normalizeMoney(carrito.reduce(
     (sum, item) => sum + item.cantidad * item.precio,
     0,
-  );
+  ));
 
-  const pagado = efectivo + transferencia;
-  let vuelto = pagado - total;
+  const pagado = normalizeMoney(efectivo + transferencia);
+  let vuelto = normalizeMoney(pagado - total);
 
   // 1. Si falta dinero, NO permitir
   if (vuelto < 0) {
-    mostrarMensaje(`❌ Faltan $${Math.abs(vuelto)}`, "error");
+    mostrarMensaje(`❌ Faltan ${formatMoney(Math.abs(vuelto))}`, "error");
     return;
   }
 
@@ -445,16 +485,17 @@ async function finalizarVenta() {
 
     // 3. AJUSTAR EFECTIVO AL MONTO EXACTO
     if (efectivo >= vuelto) {
-      efectivo = efectivo - vuelto;
+      efectivo = normalizeMoney(efectivo - vuelto);
     } else {
+      const restanteVuelto = normalizeMoney(vuelto - efectivo);
       efectivo = 0;
-      transferencia = transferencia - (vuelto - efectivo);
+      transferencia = normalizeMoney(transferencia - restanteVuelto);
     }
 
-    efectivoInput.value = efectivo;
-    transferenciaInput.value = transferencia;
+    efectivoInput.value = efectivo.toFixed(2);
+    transferenciaInput.value = transferencia.toFixed(2);
 
-    console.log(`💰 Vuelto entregado. Nuevo efectivo: $${efectivo}`);
+    console.log(`💰 Vuelto entregado. Nuevo efectivo: ${formatMoney(efectivo)}`);
   }
 
   // 4. Procesar venta con los montos ajustados
@@ -463,12 +504,15 @@ async function finalizarVenta() {
     btnPagar.textContent = "Procesando...";
 
     const ventaData = {
-      pago: { efectivo, transferencia },
+      pago: {
+        efectivo: normalizeMoney(efectivo),
+        transferencia: normalizeMoney(transferencia),
+      },
       productos: carrito.map((item) => ({
         codigo: item.codigo,
         nombre: item.nombre,
         cantidad: item.cantidad,
-        precio: item.precio,
+        precio: normalizeMoney(item.precio),
       })),
     };
 
